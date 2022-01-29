@@ -930,6 +930,11 @@ control on the arguments you want to pass when calling the job’s method
 tests smaller.</p>
 <p>The best way to run such assertions on the enqueued jobs is to use
 <tt class="docutils literal">odoo.addons.queue_job.tests.common.trap_jobs()</tt>.</p>
+<p>Inside this context manager, instead of being added in the database’s
+queue, jobs are pushed in an in-memory list. The context manager then
+provides useful helpers to verify that jobs have been enqueued with the
+expected arguments. It even can run the jobs of its list synchronously!
+Details in <tt class="docutils literal">odoo.addons.queue_job.tests.common.JobsTrap</tt>.</p>
 <p>A very small example (more details in <tt class="docutils literal">tests/common.py</tt>):</p>
 <pre class="code python literal-block">
 <span class="c1"># code</span><span class="w">
