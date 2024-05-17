@@ -103,6 +103,8 @@ http_auth_user = jobrunner
 http_auth_password = s3cr3t
 ```
 
+- Environment variables have priority over the configuration file.
+
 - Odoo has to be started with `queue_job` as server-wide module, either using
   the command line option `--load=web,queue_job`, either by setting it in the
   Odoo configuration file, and `--workers` greater than 1.[^1]
@@ -113,6 +115,10 @@ http_auth_password = s3cr3t
 workers = 6
 server_wide_modules = web,queue_job
 ```
+
+- Keep in mind that the number of workers should be greater than the number of
+  channels. `queue_job` will reuse normal Odoo workers to process jobs. It
+  will not spawn its own workers.
 
 - Confirm the runner is starting correctly by checking the odoo log
   file:

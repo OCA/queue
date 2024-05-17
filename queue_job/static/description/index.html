@@ -583,6 +583,7 @@ jobs per DB (not used if <tt class="docutils literal">ODOO_QUEUE_JOB_CHANNELS</t
 </span><span class="na">http_auth_password</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">s3cr3t</span>
 </pre>
 <ul class="simple">
+<li>Environment variables have priority over the configuration file.</li>
 <li>Odoo has to be started with <tt class="docutils literal">queue_job</tt> as server-wide module,
 either using the command line option <tt class="docutils literal"><span class="pre">--load=web,queue_job</span></tt>, either
 by setting it in the Odoo configuration file, and <tt class="docutils literal"><span class="pre">--workers</span></tt>
@@ -595,6 +596,9 @@ greater than 1. <a class="footnote-reference" href="#footnote-1" id="footnote-re
 </span><span class="na">server_wide_modules</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">web,queue_job</span>
 </pre>
 <ul class="simple">
+<li>Keep in mind that the number of workers should be greater than the
+number of channels. <tt class="docutils literal">queue_job</tt> will reuse normal Odoo workers to
+process jobs. It will not spawn its own workers.</li>
 <li>Confirm the runner is starting correctly by checking the odoo log
 file:</li>
 </ul>
