@@ -51,3 +51,10 @@ class TestRunJobController(TransactionCase):
             job.on_fail({"exc_info": "info", "exc_name": "JobError"})
         records = mocked_hook.call_args.args[0]
         self.assertTrue(records.env.context.get("test_on_fail_env"))
+
+    def test_job_on_fail_not_configured(self):
+        job = Job.load(
+            self.env, self.env["queue.job"].with_delay()._test_job(failure_rate=1).uuid
+        )
+        self.assertFalse(job.on_fail_method_name)
+        job.on_fail({"exc_info": "info", "exc_name": "JobError", "exc_message": "msg"})
