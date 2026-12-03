@@ -1,21 +1,8 @@
-import {Record} from "@mail/core/common/record";
+import {Record} from "@mail/model/export";
 import {_t} from "@web/core/l10n/translation";
 
 export class QueueJobBatch extends Record {
-    static id = "id";
-
-    /** @type {Object.<string, QueueJobBatch>} */
-    static records = {};
-
-    /** @returns {QueueJobBatch} */
-    static get() {
-        return super.get(...arguments);
-    }
-
-    /** @returns {QueueJobBatch|QueueJobBatch[]} */
-    static insert() {
-        return super.insert(...arguments);
-    }
+    static _name = "queue.job.batch";
 
     /** @type {Number} */
     id;

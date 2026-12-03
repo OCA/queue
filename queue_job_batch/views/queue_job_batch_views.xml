@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <odoo>
     <record id="view_queue_job_batch_tree" model="ir.ui.view">
         <field name="name">queue.job.batch.tree</field>
@@ -11,7 +11,7 @@
                     name="finished_job_count"
                     widget="progressbar"
                     string="Completeness"
-                    options="{'current_value': 'finished_job_count', 'max_value': 'job_count'}"
+                    options="{'max_value': 'job_count'}"
                 />
                 <field name="state" />
             </list>
@@ -32,7 +32,7 @@
                             type="action"
                             name="%(queue_job.action_queue_job)s"
                             context="{'search_default_job_batch_id': id}"
-                            icon="fa-list"
+                            icon="format_list_bulleted"
                         >
                             <field string="Jobs" name="job_count" widget="statinfo" />
                         </button>
@@ -46,7 +46,7 @@
                             name="finished_job_count"
                             widget="progressbar"
                             string="Completeness"
-                            options="{'current_value': 'finished_job_count', 'max_value': 'job_count'}"
+                            options="{'max_value': 'job_count'}"
                         />
                         <field name="company_id" groups="base.group_multi_company" />
                     </group>
@@ -96,18 +96,17 @@
                     string="Finished"
                     domain="[('state', '=', 'finished')]"
                 />
-                <group expand="0" string="Group By">
-                    <filter
-                        name="group_by_state"
-                        string="State"
-                        context="{'group_by': 'state'}"
-                    />
-                    <filter
-                        name="group_by_user"
-                        string="User"
-                        context="{'group_by': 'user_id'}"
-                    />
-                </group>
+                <separator />
+                <filter
+                    name="group_by_state"
+                    string="State"
+                    context="{'group_by': 'state'}"
+                />
+                <filter
+                    name="group_by_user"
+                    string="User"
+                    context="{'group_by': 'user_id'}"
+                />
             </search>
         </field>
     </record>

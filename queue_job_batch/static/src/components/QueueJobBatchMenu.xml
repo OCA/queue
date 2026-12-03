@@ -6,26 +6,31 @@
 <templates>
     <t t-name="queue_job_batch.QueueJobBatchMenu">
         <Dropdown
-            t-if="store.hasQueueJobBatchUserGroup"
+            t-if="this.store.hasQueueJobBatchUserGroup"
             position="'bottom-end'"
-            state="dropdown"
-            beforeOpen.bind="onBeforeOpen"
-            menuClass="discussSystray.menuClass"
+            state="this.dropdown"
+            beforeOpen.bind="this.onBeforeOpen"
+            menuClass="this.discussSystray.menuClass"
         >
             <button>
-                <i class="fa fa-lg fa-list" role="img" aria-label="Job batches" />
+                <i
+                    class="oi"
+                    data-icon="format_list_bulleted"
+                    role="img"
+                    aria-label="Job batches"
+                />
                 <span
-                    t-if="store.queueJobBatchCounter"
-                    t-esc="store.queueJobBatchCounter"
-                    class="o_ActivityMenuView_counter badge"
+                    t-if="this.store.queueJobBatchCounter"
+                    class="o-queue-job-batch-QueueJobBatchMenu-counter badge rounded-pill"
+                    t-out="this.store.queueJobBatchCounter"
                 />
             </button>
             <t t-set-slot="content">
                 <div
-                    t-att-class="`${discussSystray.contentClass} o-queue-job-batch-QueueJobBatchMenu`"
+                    t-att-class="`${this.discussSystray.contentClass} o-queue-job-batch-QueueJobBatchMenu`"
                 >
                     <div
-                        t-if="store.queueJobBatchCounter === 0"
+                        t-if="this.store.queueJobBatchCounter === 0"
                         class="o-mail-ActivityMenu-empty align-items-center text-muted p-2 opacity-50 d-flex justify-content-center"
                     >
                         <span>No jobs to view.</span>
@@ -35,7 +40,7 @@
                         name="queueJobBatches"
                     >
                         <t
-                            t-foreach="Object.values(store.QueueJobBatch.records)"
+                            t-foreach="this.jobBatches"
                             t-as="queueJobBatch"
                             t-key="queueJobBatch.id"
                         >
@@ -46,29 +51,32 @@
                                 <div class="col-2 align-self-center text-center">
                                     <span
                                         t-if="queueJobBatch.failed_job_count"
-                                        class="fa fa-2x fa-times-circle text-danger"
+                                        class="oi oi-2x oi-filled text-danger"
+                                        data-icon="cancel"
                                     />
                                     <span
                                         t-elif="queueJobBatch.finished_job_count == queueJobBatch.job_count"
-                                        class="fa fa-2x fa-check-circle text-success"
+                                        class="oi oi-2x oi-filled text-success"
+                                        data-icon="check_circle"
                                     />
                                     <span
                                         t-else=""
-                                        class="fa fa-2x fa-clock-o text-warning"
+                                        class="oi oi-2x text-warning"
+                                        data-icon="schedule"
                                     />
                                 </div>
                                 <div class="col-8">
                                     <strong
                                         class="o_NotificationListItem_name o_NotificationGroup_name text-truncate"
                                     >
-                                        <t t-esc="queueJobBatch.name" />
+                                        <t t-out="queueJobBatch.name" />
                                     </strong>
                                     <div
                                         class="d-flex align-items-center justify-content-between mb-3 h-0 mt8"
                                     >
                                         <t
                                             t-set="group"
-                                            t-value="getGroupInfo(queueJobBatch)"
+                                            t-value="this.getGroupInfo(queueJobBatch)"
                                         />
                                         <ColumnProgress
                                             t-if="queueJobBatch.job_count"
@@ -80,9 +88,10 @@
                                 </div>
                                 <div class="col-2 align-self-center text-center">
                                     <span
-                                        title="Mark as Read"
-                                        class="fa fa-check o-queue-job-batch-QueueJobBatchMenu-markAsRead"
                                         t-if="queueJobBatch.state === 'finished'"
+                                        class="oi o-queue-job-batch-QueueJobBatchMenu-markAsRead"
+                                        data-icon="check"
+                                        title="Mark as Read"
                                         t-on-click="(ev) => this.onClickMarkAsRead(ev, queueJobBatch)"
                                     />
                                 </div>
@@ -91,7 +100,7 @@
                         <a
                             href="#"
                             class="list-group-item list-group-item-action p-2 border-0 text-primary text-center"
-                            t-on-click="openMyJobBatches"
+                            t-on-click.prevent="this.openMyJobBatches"
                         >
                             View all job batches
                         </a>

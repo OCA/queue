@@ -9,7 +9,7 @@ from odoo.addons.mail.tools.discuss import Store
 
 class QueueJobBatch(models.Model):
     _name = "queue.job.batch"
-    _inherit = ["mail.thread", "mail.activity.mixin"]
+    _inherit = ["mail.thread", "mail.activity.mixin"]  # noqa: RUF012
     _description = "Batch of jobs"
     _log_access = False
 
@@ -111,7 +111,7 @@ class QueueJobBatch(models.Model):
 
     @api.model
     def _to_store_fnames(self):
-        return (
+        return [
             "name",
             "state",
             "job_count",
@@ -119,10 +119,7 @@ class QueueJobBatch(models.Model):
             "failed_job_count",
             "completeness",
             "failed_percentage",
-        )
+        ]
 
-    def _to_store(self, store: Store):
-        fnames = self._to_store_fnames()
-        for rec in self:
-            data = rec.read(fnames)[0]
-            store.add(rec, data)
+    def _store_queue_job_batch_fields(self, res: Store.FieldList):
+        res.extend(self._to_store_fnames())
