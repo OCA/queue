@@ -235,6 +235,8 @@ The execution of channels by the job runner is defined by:
    http_auth_user = jobrunner
    http_auth_password = s3cr3t
 
+- Environment variables have priority over the configuration file.
+
 - Odoo has to be started with ``queue_job`` as server-wide module,
   either using the command line option ``--load=web,queue_job``, either
   by setting it in the Odoo configuration file, and ``--workers``
@@ -246,6 +248,10 @@ The execution of channels by the job runner is defined by:
    (...)
    workers = 6
    server_wide_modules = web,queue_job
+
+- Keep in mind that the number of workers should be greater than the
+  number of channels. ``queue_job`` will reuse normal Odoo workers to
+  process jobs. It will not spawn its own workers.
 
 - Confirm the runner is starting correctly by checking the odoo log
   file:
@@ -631,6 +637,12 @@ tests smaller.
 
 The best way to run such assertions on the enqueued jobs is to use
 ``odoo.addons.queue_job.tests.common.trap_jobs()``.
+
+Inside this context manager, instead of being added in the database's
+queue, jobs are pushed in an in-memory list. The context manager then
+provides useful helpers to verify that jobs have been enqueued with the
+expected arguments. It even can run the jobs of its list synchronously!
+Details in ``odoo.addons.queue_job.tests.common.JobsTrap``.
 
 A very small example (more details in ``tests/common.py``):
 
