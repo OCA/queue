@@ -148,6 +148,8 @@ class RunJobController(http.Controller):
             traceback.print_exc(file=buff)
             traceback_txt = buff.getvalue()
             _logger.error(traceback_txt)
+            if job.on_fail_method_name:
+                env.cr.rollback()
             job.env.clear()
             with registry(job.env.cr.dbname).cursor() as new_cr:
                 job.env = job.env(cr=new_cr)
