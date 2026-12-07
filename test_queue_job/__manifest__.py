@@ -3,7 +3,7 @@
 
 {
     "name": "Queue Job Tests",
-    "version": "19.0.2.3.1",
+    "version": "19.0.2.4.0",
     "author": "Camptocamp,Odoo Community Association (OCA)",
     "license": "LGPL-3",
     "category": "Generic Modules",
