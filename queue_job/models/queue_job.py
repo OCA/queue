@@ -469,3 +469,6 @@ class QueueJob(models.Model):
         _logger.info("Running test job.")
         if random.random() <= failure_rate:
             raise JobError("Job failed")
+
+    def _test_on_fail(self, **kw):
+        pass
