@@ -996,10 +996,9 @@ msgstr "图的唯一共享标识符。对于单个任务，则为空。"
 #. odoo-python
 #: code:addons/queue_job/models/queue_job.py:0
 msgid ""
-"Something bad happened during the execution of the job. More details in the "
+"Something bad happened during the execution of job %s. More details in the "
 "'Exception Information' section."
 msgstr ""
-"在执行作业期间发生了一些不好的事情。有关详细信息，请参见“异常信息”部分。"
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job__date_started
@@ -1228,6 +1227,12 @@ msgstr ""
 #: code:addons/queue_job/static/src/channel_tree/channel_tree.esm.js:0
 msgid "yes"
 msgstr ""
+
+#~ msgid ""
+#~ "Something bad happened during the execution of the job. More details in "
+#~ "the 'Exception Information' section."
+#~ msgstr ""
+#~ "在执行作业期间发生了一些不好的事情。有关详细信息，请参见“异常信息”部分。"
 
 #~ msgid "AutoVacuum Job Queue"
 #~ msgstr "自动清空作业队列"

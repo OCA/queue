@@ -1022,11 +1022,9 @@ msgstr ""
 #. odoo-python
 #: code:addons/queue_job/models/queue_job.py:0
 msgid ""
-"Something bad happened during the execution of the job. More details in the "
+"Something bad happened during the execution of job %s. More details in the "
 "'Exception Information' section."
 msgstr ""
-"Qualcosa è andato male durante l'esecuzione del lavoro. Maggiori dettagli "
-"nella sezione 'informazioni eccezione'."
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job__date_started
@@ -1273,6 +1271,13 @@ msgstr "s"
 #: code:addons/queue_job/static/src/channel_tree/channel_tree.esm.js:0
 msgid "yes"
 msgstr "sì"
+
+#~ msgid ""
+#~ "Something bad happened during the execution of the job. More details in "
+#~ "the 'Exception Information' section."
+#~ msgstr ""
+#~ "Qualcosa è andato male durante l'esecuzione del lavoro. Maggiori dettagli "
+#~ "nella sezione 'informazioni eccezione'."
 
 #~ msgid "AutoVacuum Job Queue"
 #~ msgstr "Auto pulizia coda lavoro"
