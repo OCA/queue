@@ -1,8 +1,9 @@
 [project]
 name = "odoo-addons-oca-queue"
-version = "20.0.20261029.0"
+version = "20.0.20261207.0"
 dependencies = [
     "odoo-addon-queue_job==20.0.*",
+    "odoo-addon-test_queue_job==20.0.*",
 ]
 classifiers=[
     "Programming Language :: Python",
