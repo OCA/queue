@@ -4,12 +4,11 @@
 # @author Sébastien BEAU <sebastien.beau@akretion.com>
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
-import base64
 import csv
-from io import BytesIO, StringIO, TextIOWrapper
+from io import StringIO, TextIOWrapper
 from os.path import splitext
 
-from odoo import _, api, models
+from odoo import models
 from odoo.models import fix_import_export_id_paths
 
 from odoo.addons.base_import.models.base_import import ImportValidationError
@@ -30,7 +29,8 @@ INIT_PRIORITY = 100
 DEFAULT_CHUNK_SIZE = 100
 
 
-class BaseImportImport(models.TransientModel):
+# Upstream base_import.import lives in models/; keep path for backwards compatibility.
+class BaseImportImport(models.TransientModel):  # pylint: disable=no-wizard-in-models
     _inherit = "base_import.import"
 
     def execute_import(self, fields, columns, options, dryrun=False):
@@ -55,10 +55,11 @@ class BaseImportImport(models.TransientModel):
             translated_model_name = search_result[0][1]
         else:
             translated_model_name = self._description
-        description = _("Import %(model)s from file %(from_file)s") % {
-            "model": translated_model_name,
-            "from_file": self.file_name,
-        }
+        description = self.env._(
+            "Import %(model)s from file %(from_file)s",
+            model=translated_model_name,
+            from_file=self.file_name,
+        )
         attachment = self._create_csv_attachment(
             import_fields, data, options, self.file_name
         )
@@ -67,7 +68,7 @@ class BaseImportImport(models.TransientModel):
             translated_model_name=translated_model_name,
             attachment=attachment,
             options=options,
-            file_name=self.file_name,
+            file_name=self.file_name or "file.csv",
         )
         self._link_attachment_to_job(delayed_job, attachment)
         return []
@@ -78,7 +79,6 @@ class BaseImportImport(models.TransientModel):
         )
         attachment.write({"res_model": "queue.job", "res_id": queue_job.id})
 
-    @api.returns("ir.attachment")
     def _create_csv_attachment(self, fields, data, options, file_name):
         # write csv
         f = StringIO()
@@ -94,30 +94,29 @@ class BaseImportImport(models.TransientModel):
         # create attachment. Remove default values from context
         context = self.env.context
         context_copy = {}
-        for key in context.keys():
+        for key in context:
             if not key.startswith("default_"):
                 context_copy[key] = context[key]
-        datas = base64.encodebytes(f.getvalue().encode(encoding))
         attachment = (
             self.env["ir.attachment"]
             .with_context(**context_copy)
-            .create({"name": file_name, "datas": datas})
+            .create({"name": file_name, "raw": f.getvalue().encode(encoding)})
         )
         return attachment
 
     @staticmethod
     def _read_csv_attachment(attachment, options):
-        decoded_datas = base64.decodebytes(attachment.datas)
         encoding = options.get(OPT_ENCODING) or "utf-8"
-        f = TextIOWrapper(BytesIO(decoded_datas), encoding=encoding)
-        reader = csv.reader(
-            f,
-            delimiter=str(options.get(OPT_SEPARATOR)) or ",",
-            quotechar=str(options.get(OPT_QUOTING)),
-        )
+        with attachment.raw.open() as raw_file:
+            f = TextIOWrapper(raw_file, encoding=encoding)
+            reader = csv.reader(
+                f,
+                delimiter=str(options.get(OPT_SEPARATOR)) or ",",
+                quotechar=str(options.get(OPT_QUOTING)),
+            )
 
-        fields = next(reader)
-        data = [row for row in reader]
+            fields = next(reader)
+            data = [row for row in reader]
         return fields, data
 
     @staticmethod
@@ -155,16 +154,17 @@ class BaseImportImport(models.TransientModel):
             model_obj, fields, data, chunk_size
         ):
             chunk = str(priority - INIT_PRIORITY).zfill(padding)
-            description = _(
+            description = self.env._(
                 "Import %(model)s from file %(file_name)s - "
-                "#%(chunk)s - lines %(from)s to %(to)s"
-            ) % {
-                "model": translated_model_name,
-                "file_name": file_name,
-                "chunk": chunk,
-                "from": row_from + 1 + header_offset,
-                "to": row_to + 1 + header_offset,
-            }
+                "#%(chunk)s - lines %(from)s to %(to)s",
+                **{
+                    "model": translated_model_name,
+                    "file_name": file_name,
+                    "chunk": chunk,
+                    "from": row_from + 1 + header_offset,
+                    "to": row_to + 1 + header_offset,
+                },
+            )
             # create a CSV attachment and enqueue the job
             root, ext = splitext(file_name)
             attachment = self._create_csv_attachment(
