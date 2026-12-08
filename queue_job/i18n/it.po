@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 17.0\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-12-04 19:46+0000\n"
+"PO-Revision-Date: 2026-12-08 10:46+0000\n"
 "Last-Translator: mymage <stefano.consolaro@mymage.it>\n"
 "Language-Team: none\n"
 "Language: it\n"
@@ -1025,6 +1025,8 @@ msgid ""
 "Something bad happened during the execution of job %s. More details in the "
 "'Exception Information' section."
 msgstr ""
+"Qualcosa è andato male durante l'esecuzione del lavoro %s. Maggiori dettagli "
+"nella sezione 'informazioni eccezione'."
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job__date_started
