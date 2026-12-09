@@ -28,5 +28,7 @@ class QueueJob(models.Model):
             for batch in batches:
                 # We need to make it with delay in order to prevent two jobs
                 # to work with the same batch
-                batch.with_delay(identity_key=identity_exact).check_state()
+                batch.with_context(job_batch=False).with_delay(
+                    identity_key=identity_exact
+                ).check_state()
         return super().write(vals)
