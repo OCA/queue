@@ -26,6 +26,7 @@ import selectors
 import threading
 import time
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 
 import psycopg2
@@ -166,6 +167,42 @@ def _connection_info_for(db_name):
     return connection_info
 
 
+# Max number of concurrent ``/queue_job/runjob`` requests. Each request
+# returns or times out within a second, so a small pool does not delay
+# dispatching; requests beyond it wait in the executor queue.
+_HTTP_GET_MAX_WORKERS = 16
+_http_get_executor = None
+_http_get_executor_lock = threading.Lock()
+
+
+def _get_http_get_executor():
+    """Return the executor used to send ``/queue_job/runjob`` requests
+
+    Created lazily, so that a jobrunner started in a forked worker owns its
+    threads. Reusing a fixed set of threads matters: starting a new thread
+    for every job makes the process' virtual size grow without bound on
+    recent glibc (seen with Python 3.14 and glibc 2.43), until the worker
+    reaches ``limit_memory_hard`` and every allocation raises MemoryError.
+    """
+    global _http_get_executor
+    with _http_get_executor_lock:
+        if _http_get_executor is None:
+            _http_get_executor = ThreadPoolExecutor(
+                max_workers=_HTTP_GET_MAX_WORKERS,
+                thread_name_prefix="queue_job_runjob",
+            )
+        return _http_get_executor
+
+
+def _reset_http_get_executor():
+    global _http_get_executor
+    _http_get_executor = None
+
+
+# a child must not inherit the parent's executor: its threads are not forked
+os.register_at_fork(after_in_child=_reset_http_get_executor)
+
+
 def _async_http_get(scheme, host, port, user, password, db_name, job_uuid):
     # TODO: better way to HTTP GET asynchronously (grequest, ...)?
     #       if this was python3 I would be doing this with
@@ -193,9 +230,11 @@ def _async_http_get(scheme, host, port, user, password, db_name, job_uuid):
         except Exception:
             _logger.exception("exception in GET %s", url)
 
-    thread = threading.Thread(target=urlopen)
-    thread.daemon = True
-    thread.start()
+    try:
+        _get_http_get_executor().submit(urlopen)
+    except RuntimeError:
+        # interpreter shutting down; the job stays enqueued and is requeued
+        _logger.warning("could not dispatch job %s: shutting down", job_uuid)
 
 
 class Database:
