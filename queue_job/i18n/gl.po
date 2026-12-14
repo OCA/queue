@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 16.0\n"
 "Report-Msgid-Bugs-To: \n"
-"PO-Revision-Date: 2026-05-23 17:18+0000\n"
+"PO-Revision-Date: 2026-12-14 16:47+0000\n"
 "Last-Translator: Pablo Castelo <pablocv@gmx.es>\n"
 "Language-Team: none\n"
 "Language: gl\n"
@@ -14,7 +14,7 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.15.2\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_form
@@ -60,16 +60,22 @@ msgstr "Icona de tipo de actividade"
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job_function__allow_commit
+#, fuzzy
 msgid "Allow Commit"
-msgstr ""
+msgstr "Permitir confirmación"
 
 #. module: queue_job
 #: model:ir.model.fields,help:queue_job.field_queue_job_function__allow_commit
+#, fuzzy
 msgid ""
 "Allows the job to commit transactions during execution. Under the hood, this"
 " executes the job in a new database cursor, which incurs an overhead as it "
 "requires an extra connection to the database. "
 msgstr ""
+"Permite que o traballo confirme transaccións durante a execución. "
+"Internamente, isto executa o traballo nun novo cursor da base de datos, o "
+"que supón unha sobrecarga xa que require unha conexión adicional á base de "
+"datos. "
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job__args
@@ -195,8 +201,9 @@ msgstr "Creado por"
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_search
+#, fuzzy
 msgid "Created date"
-msgstr ""
+msgstr "Data de creación"
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job_channel__create_date
@@ -499,18 +506,21 @@ msgstr "Kwargs"
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_search
+#, fuzzy
 msgid "Last 24 hours"
-msgstr ""
+msgstr "Últimas 24 horas"
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_search
+#, fuzzy
 msgid "Last 30 days"
-msgstr ""
+msgstr "Últimos 30 días"
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_search
+#, fuzzy
 msgid "Last 7 days"
-msgstr ""
+msgstr "Últimos 7 días"
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job____last_update
@@ -705,8 +715,9 @@ msgstr "Cola de traballos"
 
 #. module: queue_job
 #: model:ir.model,name:queue_job.model_queue_job_lock
+#, fuzzy
 msgid "Queue Job Lock"
-msgstr ""
+msgstr "Bloqueo de traballo en cola"
 
 #. module: queue_job
 #. odoo-python
@@ -932,8 +943,9 @@ msgstr ""
 
 #. module: queue_job
 #: model_terms:ir.ui.view,arch_db:queue_job.view_queue_job_search
+#, fuzzy
 msgid "Tried many times"
-msgstr ""
+msgstr "Intentado moitas veces"
 
 #. module: queue_job
 #: model:ir.model.fields,help:queue_job.field_queue_job__activity_exception_decoration
@@ -962,13 +974,17 @@ msgstr ""
 #. module: queue_job
 #. odoo-python
 #: code:addons/queue_job/models/queue_job_function.py:0
-#, python-format
+#, fuzzy, python-format
 msgid ""
 "Unexpected format of Retry Pattern for {}.\n"
 "Example of valid formats:\n"
 "{{1: 300, 5: 600, 10: 1200, 15: 3000}}\n"
 "{{1: (1, 10), 5: (11, 20), 10: (21, 30), 15: (100, 300)}}"
 msgstr ""
+"Formato inesperado do patrón de reintentos para {}.\n"
+"Exemplo de formatos válidos:\n"
+"{{1: 300, 5: 600, 10: 1200, 15: 3000}}\n"
+"{{1: (1, 10), 5: (11, 20), 10: (21, 30), 15: (100, 300)}}"
 
 #. module: queue_job
 #: model:ir.model.fields,field_description:queue_job.field_queue_job__user_id
