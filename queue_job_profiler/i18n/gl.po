@@ -6,77 +6,98 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 18.0\n"
 "Report-Msgid-Bugs-To: \n"
-"Last-Translator: Automatically generated\n"
+"Last-Translator: Pablo Castelo <pablocv@gmx.es>\n"
 "Language-Team: none\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
 "Plural-Forms: nplurals=2; plural=n != 1;\n"
 "Language: gl\n"
+"PO-Revision-Date: 2026-12-15 21:46+0000\n"
+"X-Generator: Weblate 2026.11.2\n"
 
 #. module: queue_job_profiler
 #. odoo-python
 #: code:addons/queue_job_profiler/models/queue_job_function.py:0
+#, fuzzy
 msgid "A profiling until date must be set when profiling is enabled."
 msgstr ""
+"Debe establecerse unha data límite de perfilado cando o perfilado está "
+"activado."
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,help:queue_job_profiler.field_queue_job_function__profiling_enabled
+#, fuzzy
 msgid "Indicates whether profiling is enabled for this job function."
-msgstr ""
+msgstr "Indica se o perfilado está activado para esta función de traballo."
 
 #. module: queue_job_profiler
 #: model:ir.model,name:queue_job_profiler.model_queue_job_function
+#, fuzzy
 msgid "Job Functions"
-msgstr ""
+msgstr "Funcións dos traballos"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,field_description:queue_job_profiler.field_queue_job__job_is_profiled
+#, fuzzy
 msgid "Profiled"
-msgstr ""
+msgstr "Perfilado"
 
 #. module: queue_job_profiler
 #: model_terms:ir.ui.view,arch_db:queue_job_profiler.queue_job_function_form_profiler
+#, fuzzy
 msgid "Profiler"
-msgstr ""
+msgstr "Perfilador"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,field_description:queue_job_profiler.field_queue_job_function__profiling_enabled
+#, fuzzy
 msgid "Profiling enabled"
-msgstr ""
+msgstr "Perfilado activado"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,field_description:queue_job_profiler.field_queue_job_function__profiling_until
+#, fuzzy
 msgid "Profiling until"
-msgstr ""
+msgstr "Perfilado ata"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,field_description:queue_job_profiler.field_queue_job_function__profiling_user_ids
+#, fuzzy
 msgid "Profiling users"
-msgstr ""
+msgstr "Usuarios de perfilado"
 
 #. module: queue_job_profiler
 #: model:ir.model,name:queue_job_profiler.model_queue_job
+#, fuzzy
 msgid "Queue Job"
-msgstr ""
+msgstr "Traballo da cola"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,help:queue_job_profiler.field_queue_job_function__profiling_until
+#, fuzzy
 msgid ""
 "The date and time until which profiling is enabled for this job function."
 msgstr ""
+"A data e a hora ata as que o perfilado está activado para esta función de "
+"traballo."
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,help:queue_job_profiler.field_queue_job_function__profiling_user_ids
+#, fuzzy
 msgid "The users allowed to perform profiling for this job function."
 msgstr ""
+"Os usuarios autorizados para realizar o perfilado para esta función de "
+"traballo."
 
 #. module: queue_job_profiler
 #: model_terms:ir.ui.view,arch_db:queue_job_profiler.queue_job_form_profiler
+#, fuzzy
 msgid "View profiler"
-msgstr ""
+msgstr "Ver o perfilador"
 
 #. module: queue_job_profiler
 #: model:ir.model.fields,help:queue_job_profiler.field_queue_job__job_is_profiled
+#, fuzzy
 msgid "Whether this job has been profiled or not."
-msgstr ""
+msgstr "Indica se este traballo foi perfilado ou non."
