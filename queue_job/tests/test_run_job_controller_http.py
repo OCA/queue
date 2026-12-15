@@ -1,8 +1,9 @@
 # License LGPL-3.0 or later (https://www.gnu.org/licenses/lgpl).
 
+from contextlib import contextmanager
 from unittest import mock
 
-from odoo import SUPERUSER_ID
+from odoo import SUPERUSER_ID, http
 from odoo.http.requestlib import Request
 from odoo.tests.common import HttpCase, tagged
 
@@ -21,7 +22,7 @@ class TestRunJobHttp(HttpCase):
     fields with ``self.env.user`` as an empty recordset. See #922.
     """
 
-    def _capture_default_env_uid_at_acquire(self):
+    def _capture_default_env_uid_at_acquire(self, context_out=None):
         """Hit ``/queue_job/runjob`` and observe ``transaction.default_env.uid``
         at the moment ``_acquire_job`` is entered.
 
@@ -40,6 +41,8 @@ class TestRunJobHttp(HttpCase):
 
         def spy(cls, env, job_uuid):
             captured["default_env_uid"] = env.transaction.default_env.uid
+            if context_out is not None:
+                context_out.update(env.context)
 
         with mock.patch.object(RunJobController, "_acquire_job", classmethod(spy)):
             response = self.url_open(
@@ -48,6 +51,40 @@ class TestRunJobHttp(HttpCase):
             response.raise_for_status()
 
         return captured.get("default_env_uid")
+
+    @contextmanager
+    def _without_runjob_update_env(self):
+        """Neutralize ``Request.update_env`` only while dispatching ``runjob``.
+
+        Routing and pre-dispatch hooks (for example ``website`` calling
+        ``request.update_context(website_id=...)`` in ``IrHttp._match``)
+        still invoke ``Request.update_env`` before ``_dispatch`` runs.
+        Scoping the patch to ``ir.http._dispatch`` avoids suppressing those
+        calls while keeping ``default_env`` untouched by
+        ``RunJobController.runjob``.
+        """
+        ir_http_cls = self.env.registry["ir.http"]
+        original_dispatch = ir_http_cls._dispatch
+
+        def no_op_update_env(self_, user=None, context=None, su=None):
+            """Alternative ``Request.update_env`` that intentionally does
+            nothing. Simulates a controller that never asks the request to
+            update its environment.
+            """
+
+        @classmethod
+        def dispatch_without_update_env(cls, endpoint):
+            controller = getattr(getattr(endpoint, "func", None), "__self__", None)
+            if (
+                isinstance(controller, RunJobController)
+                and getattr(endpoint, "__name__", None) == "runjob"
+            ):
+                with mock.patch.object(Request, "update_env", no_op_update_env):
+                    return original_dispatch(endpoint)
+            return original_dispatch(endpoint)
+
+        with mock.patch.object(ir_http_cls, "_dispatch", dispatch_without_update_env):
+            yield
 
     def test_runjob_pins_default_env_to_superuser(self):
         """``runjob`` must set ``transaction.default_env`` to a superuser env.
@@ -63,8 +100,8 @@ class TestRunJobHttp(HttpCase):
     def test_runjob_without_updating_default_env_leaves_uid_none(self):
         """Repointing ``default_env`` is the specific mechanism this relies on.
 
-        Neutralises ``http.request.update_env`` for the duration of the
-        request, matching what happens if a ``runjob`` implementation only
+        Neutralises ``http.request.update_env`` while ``RunJobController.runjob``
+        is dispatched, matching what happens if a ``runjob`` implementation only
         obtains a local superuser env via ``http.request.env(user=...)``
         without invoking ``update_env``. The observable ``default_env.uid``
         then remains at the ``None`` value installed by
@@ -72,14 +109,33 @@ class TestRunJobHttp(HttpCase):
         the load-bearing behavior of ``runjob``: any future refactor that
         drops it will trip this test.
         """
-
-        def no_op_update_env(self_, user=None, context=None, su=None):
-            """Alternative ``Request.update_env`` that intentionally does
-            nothing. Simulates a controller that never asks the request to
-            update its environment.
-            """
-
-        with mock.patch.object(Request, "update_env", no_op_update_env):
+        with self._without_runjob_update_env():
             default_env_uid = self._capture_default_env_uid_at_acquire()
 
         self.assertIsNone(default_env_uid)
+
+    def test_runjob_without_updating_default_env_keeps_routing_context(self):
+        """Pre-dispatch ``Request.update_env`` calls stay intact during routing.
+
+        Simulates modules such as ``website`` that call
+        ``request.update_context(...)`` inside ``IrHttp._match`` before the
+        controller is dispatched, ensuring the scoped no-op patch does not
+        suppress routing context updates.
+        """
+        ir_http_cls = self.env.registry["ir.http"]
+        original_match = ir_http_cls._match
+
+        @classmethod
+        def match_with_update_context(cls, path):
+            http.request.update_context(_queue_job_routing_marker=True)
+            return original_match(path)
+
+        captured_context = {}
+        with (
+            self._without_runjob_update_env(),
+            mock.patch.object(ir_http_cls, "_match", match_with_update_context),
+        ):
+            default_env_uid = self._capture_default_env_uid_at_acquire(captured_context)
+
+        self.assertIsNone(default_env_uid)
+        self.assertTrue(captured_context.get("_queue_job_routing_marker"))
