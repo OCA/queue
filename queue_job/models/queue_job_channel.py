@@ -22,7 +22,20 @@ class QueueJobChannel(models.Model):
         string="Job Functions",
     )
     removal_interval = fields.Integer(
-        default=lambda self: self.env["queue.job"]._removal_interval, required=True
+        default=lambda self: self.env["queue.job"]._removal_interval,
+        required=True,
+        help="Number of days after which done and cancelled jobs are deleted.",
+    )
+    remove_failed_jobs = fields.Boolean(
+        help="Delete failed jobs as well, after the failed removal interval. "
+        "Failed jobs of a graph are always kept. In a sequential channel, "
+        "removing a failed job lets the jobs waiting behind it run.",
+    )
+    failed_removal_interval = fields.Integer(
+        default=lambda self: self.env["queue.job"]._failed_removal_interval,
+        required=True,
+        help="Number of days after their last run that failed jobs are deleted, "
+        'when "Remove Failed Jobs" is set.',
     )
 
     _sql_constraints = [

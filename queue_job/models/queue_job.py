@@ -7,6 +7,7 @@ import time
 from datetime import datetime, timedelta
 
 from odoo import _, api, exceptions, fields, models
+from odoo.osv import expression
 from odoo.tools import config, html_escape, index_exists
 
 from odoo.addons.base_sparse_field.models.fields import Serialized
@@ -39,6 +40,7 @@ class QueueJob(models.Model):
     _order = "date_created DESC, date_done DESC"
 
     _removal_interval = 30  # days
+    _failed_removal_interval = 90  # days
     _default_related_action = "related_action_open_record"
 
     # This must be passed in a context key "_job_edit_sentinel" to write on
@@ -401,20 +403,35 @@ class QueueJob(models.Model):
 
     def autovacuum(self):
         """Delete all jobs done based on the removal interval defined on the
-           channel
+           channel, and failed jobs based on its failed removal interval
 
         Called from a cron.
         """
+        now = datetime.now()
         for channel in self.env["queue.job.channel"].search([]):
-            deadline = datetime.now() - timedelta(days=int(channel.removal_interval))
+            deadline = now - timedelta(days=int(channel.removal_interval))
+            domains = [
+                [("date_done", "<=", deadline)],
+                [("date_cancelled", "<=", deadline)],
+            ]
+            if channel.remove_failed_jobs:
+                failed_deadline = now - timedelta(
+                    days=int(channel.failed_removal_interval)
+                )
+                # Jobs of a graph are kept: their dependent jobs wait for them.
+                domains.append(
+                    [
+                        ("state", "=", "failed"),
+                        ("date_started", "<=", failed_deadline),
+                        ("graph_uuid", "=", False),
+                    ]
+                )
+            domain = expression.AND(
+                [[("channel", "=", channel.complete_name)], expression.OR(domains)]
+            )
             while True:
                 jobs = self.search(
-                    [
-                        "|",
-                        ("date_done", "<=", deadline),
-                        ("date_cancelled", "<=", deadline),
-                        ("channel", "=", channel.complete_name),
-                    ],
+                    domain,
                     order="date_done, date_created",
                     limit=1000,
                 )

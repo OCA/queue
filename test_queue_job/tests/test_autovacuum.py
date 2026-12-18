@@ -66,3 +66,45 @@ class TestQueueJobAutovacuumCronJob(JobCommonCase):
         self.assertEqual(
             len(self.env["queue.job"].search([("channel", "!=", False)])), 0
         )
+
+    def test_autovacuum_keeps_failed_jobs_by_default(self):
+        stored = self._create_job()
+        stored.write(
+            {"state": "failed", "date_started": datetime.now() - timedelta(days=400)}
+        )
+        self.env["queue.job"].autovacuum()
+        self.assertTrue(stored.exists())
+
+    def test_autovacuum_failed_removal_interval(self):
+        root_channel = self.env.ref("queue_job.channel_root")
+        root_channel.write({"remove_failed_jobs": True, "failed_removal_interval": 90})
+        failed = self._create_job()
+        failed.write(
+            {"state": "failed", "date_started": datetime.now() - timedelta(days=89)}
+        )
+        started = self._create_job()
+        started.write(
+            {"state": "started", "date_started": datetime.now() - timedelta(days=91)}
+        )
+        self.env["queue.job"].autovacuum()
+        self.assertTrue(failed.exists())
+        self.assertTrue(started.exists())
+
+        failed.write({"date_started": datetime.now() - timedelta(days=91)})
+        self.env["queue.job"].autovacuum()
+        self.assertFalse(failed.exists())
+        self.assertTrue(started.exists())
+
+    def test_autovacuum_failed_removal_interval_keeps_graph_jobs(self):
+        root_channel = self.env.ref("queue_job.channel_root")
+        root_channel.write({"remove_failed_jobs": True, "failed_removal_interval": 1})
+        stored = self._create_job()
+        stored.write(
+            {
+                "state": "failed",
+                "date_started": datetime.now() - timedelta(days=10),
+                "graph_uuid": "test-graph",
+            }
+        )
+        self.env["queue.job"].autovacuum()
+        self.assertTrue(stored.exists())
