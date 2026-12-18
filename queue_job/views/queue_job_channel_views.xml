@@ -17,6 +17,11 @@
                     />
                     <field name="complete_name" />
                     <field name="removal_interval" />
+                    <field name="remove_failed_jobs" />
+                    <field
+                        name="failed_removal_interval"
+                        attrs="{'invisible': [('remove_failed_jobs', '=', False)]}"
+                    />
                 </group>
                 <group>
                     <field name="job_function_ids" widget="many2many_tags" />
