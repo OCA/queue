@@ -146,6 +146,12 @@ def _channels():
     return os.environ.get("ODOO_QUEUE_JOB_CHANNELS") or queue_job_config.get("channels")
 
 
+def _channel_job_scheduling_algo():
+    return os.environ.get(
+        "ODOO_QUEUE_JOB_CHANNEL_JOB_SCHEDULING_ALGO"
+    ) or queue_job_config.get("_channel_job_scheduling_algo")
+
+
 def _odoo_now():
     # important: this must return the same as postgresql
     # EXTRACT(EPOCH FROM TIMESTAMP dt)
@@ -476,7 +482,9 @@ class QueueJobRunner:
 
         self._server_wide_channel_manager = None
         if channel_config_string:
-            channel_manager = ChannelManager()
+            channel_manager = ChannelManager(
+                job_scheduling_algo=_channel_job_scheduling_algo()
+            )
             channel_manager.simple_configure(channel_config_string)
             self._server_wide_channel_manager = channel_manager
             # max_capacity is always equal to the root channel in server-wide
@@ -568,7 +576,9 @@ class QueueJobRunner:
         It is used when the channels configuration cannot be used because
         of a misconfiguration or because a database schema is outdated.
         """
-        channel_manager = ChannelManager()
+        channel_manager = ChannelManager(
+            job_scheduling_algo=_channel_job_scheduling_algo()
+        )
         channel_manager.configure(
             [ChannelConfig(name="root", capacity=0, paused=True)], db_name=db_name
         )
@@ -607,7 +617,9 @@ class QueueJobRunner:
         else:
             root_config.capacity = min(root_config.capacity, db_max)
 
-        channel_manager = ChannelManager()
+        channel_manager = ChannelManager(
+            job_scheduling_algo=_channel_job_scheduling_algo()
+        )
         try:
             channel_manager.configure(channels_config, db_name=db.db_name)
         except ValueError:

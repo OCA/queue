@@ -2,6 +2,8 @@
 # Copyright 2015-2016 Camptocamp SA
 # License LGPL-3.0 or later (http://www.gnu.org/licenses/lgpl.html)
 import logging
+import weakref
+from abc import ABC, abstractmethod
 from collections import namedtuple
 from dataclasses import asdict, dataclass
 from functools import total_ordering
@@ -426,6 +428,8 @@ class Channel:
         self,
         name,
         parent,
+        *,
+        job_scheduling_algo: str | None,
         capacity=None,
         sequential=False,
         throttle=0,
@@ -439,6 +443,7 @@ class Channel:
             self.parent.children[name] = self
         self.children = {}
         self._queue = ChannelQueue()
+        self._job_scheduler = ChannelJobScheduler.create(job_scheduling_algo, self)
         self._running = set()
         self._failed = set()
         self._pause_until = 0  # utc seconds since the epoch
@@ -583,10 +588,7 @@ class Channel:
         :return: iterator of
                  :class:`odoo.addons.queue_job.jobrunner.ChannelJob`
         """
-        # enqueue jobs of children channels
-        for child in self.children.values():
-            for job in child.get_jobs_to_run(now):
-                self._queue.add(job)
+        self._job_scheduler.prepare(now)
         # is this channel paused?
         if self.throttle and self._pause_until:
             if now < self._pause_until:
@@ -605,7 +607,7 @@ class Channel:
                 _logger.debug("channel %s unpaused at %s", self, now)
         # yield jobs that are ready to run, while we have capacity
         while self.has_capacity():
-            job = self._queue.pop(now)
+            job = self._job_scheduler.pop(now)
             if not job:
                 return
             self._running.add(job)
@@ -635,6 +637,43 @@ class Channel:
         for child in self.children.values():
             wakeup_time = child.get_wakeup_time(wakeup_time)
         return wakeup_time
+
+
+class ChannelJobScheduler(ABC):
+    @abstractmethod
+    def prepare(self, now) -> None:
+        """Prepare to obtain jobs that are ready to run.
+
+        This is allows for minor optimisations.
+        """
+
+    @abstractmethod
+    def pop(self, now) -> ChannelJob | None:
+        """Return a job that is ready to run, or None if there is nothing to run."""
+        ...
+
+    @classmethod
+    def create(cls, algo: str | None, channel: Channel) -> "ChannelJobScheduler":  # pylint: disable=method-required-super
+        if algo is None or algo == "original":
+            return OriginalChannelJobScheduler(channel)
+        else:
+            raise RuntimeError(
+                f"Unsupported channel job scheduling algorithm: {algo!r}"
+            )
+
+
+class OriginalChannelJobScheduler(ChannelJobScheduler):
+    def __init__(self, channel: Channel):
+        self._channel = weakref.proxy(channel)
+
+    def prepare(self, now) -> None:
+        # enqueue jobs of children channels
+        for child in self._channel.children.values():
+            for job in child.get_jobs_to_run(now):
+                self._channel._queue.add(job)
+
+    def pop(self, now) -> ChannelJob | None:
+        return self._channel._queue.pop(now)
 
 
 def split_strip(s, sep, maxsplit=-1):
@@ -868,9 +907,15 @@ class ChannelManager:
     []
     """
 
-    def __init__(self):
+    def __init__(self, job_scheduling_algo: str | None = None):
+        self._job_scheduling_algo = job_scheduling_algo
         self._jobs_by_uuid = WeakValueDictionary()
-        self._root_channel = Channel(name="root", parent=None, capacity=1)
+        self._root_channel = Channel(
+            name="root",
+            parent=None,
+            job_scheduling_algo=self._job_scheduling_algo,
+            capacity=1,
+        )
         self._channels_by_name = WeakValueDictionary(root=self._root_channel)
 
     @classmethod
@@ -1138,7 +1183,12 @@ class ChannelManager:
         for subchannel_name in channel_name.split(".")[1:]:
             subchannel = parent.get_subchannel_by_name(subchannel_name)
             if not subchannel:
-                subchannel = Channel(subchannel_name, parent, capacity=None)
+                subchannel = Channel(
+                    subchannel_name,
+                    parent,
+                    job_scheduling_algo=self._job_scheduling_algo,
+                    capacity=None,
+                )
                 self._channels_by_name[subchannel.fullname] = subchannel
             parent = subchannel
         return parent
