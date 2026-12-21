@@ -48,3 +48,10 @@
        of running Odoo is obviously not for production purposes.
 
 * Jobs that remain in `enqueued` or `started` state (because, for instance, their worker has been killed) will be automatically re-queued.
+
+* Done and cancelled jobs are deleted after the channel's "Removal Interval"
+  (days). Failed jobs are kept until they are deleted by hand, unless the
+  channel's "Remove Failed Jobs" is set: then they are deleted after its
+  "Failed Removal Interval" (days, 90 by default), counted from their last
+  run. Failed jobs of a graph (with dependencies) are always kept. A failed job
+  blocks a sequential channel: removing it lets the jobs waiting behind it run.
