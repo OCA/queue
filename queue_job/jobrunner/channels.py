@@ -2,7 +2,6 @@
 # Copyright 2015-2016 Camptocamp SA
 # License LGPL-3.0 or later (http://www.gnu.org/licenses/lgpl.html)
 import logging
-import math
 import weakref
 from collections import namedtuple
 from dataclasses import asdict, dataclass
@@ -491,6 +490,8 @@ class Channel:
 
     def _capacity_gauge(self) -> float:
         if self.capacity is None:
+            import math  # TODO move this to top before merging
+
             return math.inf
         return self.capacity
 
