@@ -149,7 +149,7 @@ def _channels():
 def _channel_job_scheduling_algo():
     return os.environ.get(
         "ODOO_QUEUE_JOB_CHANNEL_JOB_SCHEDULING_ALGO"
-    ) or queue_job_config.get("_channel_job_scheduling_algo")
+    ) or queue_job_config.get("channel_job_scheduling_algo")
 
 
 def _odoo_now():
