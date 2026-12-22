@@ -10,6 +10,8 @@ from dateutil.relativedelta import relativedelta
 from odoo import api, fields, models
 from odoo.exceptions import UserError
 from odoo.http import request
+from odoo.tools.constants import PREFETCH_MAX
+from odoo.tools.misc import split_every
 
 from odoo.addons.web.controllers.export import CSVExport, ExcelExport
 
@@ -43,15 +45,19 @@ class DelayExport(models.Model):
         model = self.env[model_name].with_context(
             import_compat=import_compat, **context
         )
-        records = model.browse(ids) or model.search(
-            domain, offset=0, limit=False, order=False
-        )
+        records = model.browse(ids) if ids else model.search(domain)
 
         if not model._is_an_ordinary_table():
             fields_name = [field for field in fields_name if field["name"] != "id"]
 
         field_names = [f["name"] for f in fields_name]
-        import_data = records.export_data(field_names).get("datas", [])
+        # Export in batches and empty the whole cache after each one: computed
+        # fields (e.g. stock valuation) load related records that would
+        # otherwise stay in the cache until the end of a large export.
+        import_data = []
+        for batch in split_every(PREFETCH_MAX, records.ids, model.browse):
+            import_data.extend(batch.export_data(field_names).get("datas", []))
+            self.env.invalidate_all()
 
         if import_compat:
             columns_headers = field_names

@@ -7,13 +7,16 @@
         t-inherit-mode="extension"
     >
         <xpath expr="//div[hasclass('o_import_compat')]" position="after">
-            <CheckBox
-                id="async_export"
-                value="state.async"
-                onChange.bind="onToggleExportAsync"
-            >
-            <strong>Asynchronous export </strong> (You will receive the export by email)
-        </CheckBox>
+            <div class="o_export_async">
+                <CheckBox
+                    id="'o-export-async'"
+                    value="state.async"
+                    onChange.bind="onToggleExportAsync"
+                >
+                    <strong
+                >Asynchronous export</strong> (You will receive the export by email)
+                </CheckBox>
+            </div>
         </xpath>
     </t>
 

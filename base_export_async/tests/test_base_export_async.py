@@ -47,10 +47,23 @@ class TestBaseExportAsync(common.TransactionCase):
         super().setUp()
         self.delay_export_obj = self.env["delay.export"]
         self.job_obj = self.env["queue.job"]
+        self.user = self.env["res.users"].create(
+            {
+                "login": "base_export_async_user",
+                "name": "base_export_async_user",
+                "email": "base_export_async_user@example.com",
+                "group_ids": self.env.ref("base.group_user").ids,
+            }
+        )
         with patch("odoo.http._request_stack") as mock_request_stack:
             mock_request = mock.Mock(env=self.env)
             mock_request_stack.push(mock_request)
             self.addCleanup(mock_request_stack.pop)
+
+    def _get_params(self, data):
+        params = json.loads(data.get("data"))
+        params["user_ids"] = self.user.ids
+        return params
 
     def test_delay_export(self):
         """Check that the call create a new JOB"""
@@ -61,7 +74,7 @@ class TestBaseExportAsync(common.TransactionCase):
 
     def test_export_csv(self):
         """Check that the export generate an attachment and email"""
-        params = json.loads(data_csv.get("data"))
+        params = self._get_params(data_csv)
         mails = self.env["mail.mail"].search([])
         attachments = self.env["ir.attachment"].search([])
         self.delay_export_obj.export(params)
@@ -70,9 +83,30 @@ class TestBaseExportAsync(common.TransactionCase):
         self.assertEqual(len(new_mail), 1)
         self.assertEqual(new_attachment.name, "res.partner.csv")
 
+    def test_export_csv_content(self):
+        """Check that the file holds the selected records, or the domain's"""
+        partners = self.env["res.partner"].create(
+            [
+                {"name": "Async Export Partner A", "email": "a@example.com"},
+                {"name": "Async Export Partner B", "email": "b@example.com"},
+            ]
+        )
+        params = self._get_params(data_csv)
+        params["ids"] = partners[0].ids
+        content = self.delay_export_obj._get_file_content(params).decode()
+        self.assertIn("Async Export Partner A", content)
+        self.assertNotIn("Async Export Partner B", content)
+
+        params = self._get_params(data_csv)
+        params["domain"] = [("name", "like", "Async Export Partner")]
+        lines = self.delay_export_obj._get_file_content(params).decode().splitlines()
+        # Header + one line per partner
+        self.assertEqual(len(lines), 3)
+        self.assertIn("b@example.com", lines[2])
+
     def test_export_xls(self):
         """Check that the export generate an attachment and email"""
-        params = json.loads(data_xls.get("data"))
+        params = self._get_params(data_xls)
         mails = self.env["mail.mail"].search([])
         attachments = self.env["ir.attachment"].search([])
         with patch.object(ExcelExport, "from_data", return_value=b"\x41\x42\x43\x44"):
@@ -82,9 +116,27 @@ class TestBaseExportAsync(common.TransactionCase):
         self.assertEqual(len(new_mail), 1)
         self.assertEqual(new_attachment.name, "res.partner.xls")
 
+    def test_export_xlsx_content(self):
+        """Check that a real xlsx file is written, with typed columns"""
+        params = self._get_params(data_xls)
+        params["format"] = "xlsx"
+        params["model"] = "res.currency"
+        params["ids"] = self.env.ref("base.EUR").ids
+        params["fields"] = [
+            {"name": "name", "label": "Currency", "type": "char"},
+            {"name": "rounding", "label": "Rounding Factor", "type": "float"},
+        ]
+        # The xlsx writer reads the environment from the request
+        with patch(
+            "odoo.addons.web.controllers.export.request", mock.Mock(env=self.env)
+        ):
+            content = self.delay_export_obj._get_file_content(params)
+        # xlsx files are zip archives
+        self.assertEqual(content[:2], b"PK")
+
     def test_cron_delete(self):
         """Check that cron delete attachment after TTL"""
-        params = json.loads(data_csv.get("data"))
+        params = self._get_params(data_csv)
         attachments = self.env["ir.attachment"].search([])
         self.delay_export_obj.export(params)
         new_attachment = self.env["ir.attachment"].search([]) - attachments
@@ -105,10 +157,10 @@ class TestBaseExportAsync(common.TransactionCase):
             {
                 "login": "base_export_async_portal_user",
                 "name": "base_export_async_portal_user",
-                "groups_id": self.env.ref("base.group_portal").ids,
+                "group_ids": self.env.ref("base.group_portal").ids,
             }
         )
-        params = json.loads(data_csv.get("data"))
+        params = self._get_params(data_csv)
         params["user_ids"] = portal_user.ids
         attachments = self.env["ir.attachment"].search([])
         mails = self.env["mail.mail"].search([])

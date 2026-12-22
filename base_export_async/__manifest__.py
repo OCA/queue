@@ -4,11 +4,11 @@
 {
     "name": "Base Export Async",
     "summary": "Asynchronous export with job queue",
-    "version": "18.0.1.0.0",
+    "version": "19.0.1.0.0",
     "license": "AGPL-3",
     "author": "ACSONE SA/NV, Odoo Community Association (OCA)",
     "website": "https://github.com/OCA/queue",
-    "depends": ["web", "queue_job"],
+    "depends": ["web", "mail", "queue_job"],
     "data": [
         "security/ir.model.access.csv",
         "security/ir_rule.xml",
@@ -20,8 +20,10 @@
     "assets": {
         "web.assets_backend": [
             "base_export_async/static/src/xml/base.xml",
-            "base_export_async/static/src/js/list_controller.esm.js",
             "base_export_async/static/src/js/data_export.esm.js",
+        ],
+        "web.assets_unit_tests": [
+            "base_export_async/static/tests/**/*",
         ],
     },
     "installable": True,
