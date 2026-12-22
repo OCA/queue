@@ -8,7 +8,6 @@ import {
     mountView,
     onRpc,
     patchWithCleanup,
-    serverState,
 } from "@web/../tests/web_test_helpers";
 import {defineMailModels} from "@mail/../tests/mail_test_helpers";
 import {download} from "@web/core/network/download";
@@ -78,7 +77,6 @@ test("asynchronous export delays the export of the selection", async () => {
             domain: [],
             context: params.context,
             import_compat: false,
-            user_ids: [serverState.userId],
         });
         return true;
     });

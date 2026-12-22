@@ -10,6 +10,8 @@ from dateutil.relativedelta import relativedelta
 
 import odoo.tests.common as common
 from odoo import fields
+from odoo.exceptions import AccessError
+from odoo.service.model import get_public_method
 
 from odoo.addons.web.controllers.export import ExcelExport
 
@@ -66,11 +68,21 @@ class TestBaseExportAsync(common.TransactionCase):
         return params
 
     def test_delay_export(self):
-        """Check that the call create a new JOB"""
-        nbr_job = len(self.job_obj.search([]))
-        self.delay_export_obj.delay_export(data_csv)
-        new_nbr_job = len(self.job_obj.search([]))
-        self.assertEqual(new_nbr_job, nbr_job + 1)
+        """Check that the call creates a new job that sends the file to the
+        user who exports, whatever the recipients sent by the client"""
+        jobs = self.job_obj.search([])
+        self.delay_export_obj.with_user(self.user).delay_export(data_csv)
+        new_job = self.job_obj.search([]) - jobs
+        self.assertEqual(len(new_job), 1)
+        self.assertNotEqual(json.loads(data_csv["data"])["user_ids"], self.user.ids)
+        self.assertEqual(new_job.args[0]["user_ids"], self.user.ids)
+
+    def test_export_not_callable_remotely(self):
+        """Check that the export, which takes the recipients as parameter,
+        can only be run through delay_export over RPC"""
+        with self.assertRaises(AccessError):
+            get_public_method(self.delay_export_obj, "export")
+        self.assertTrue(get_public_method(self.delay_export_obj, "delay_export"))
 
     def test_export_csv(self):
         """Check that the export generate an attachment and email"""

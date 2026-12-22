@@ -2,7 +2,6 @@ import {AlertDialog} from "@web/core/confirmation_dialog/confirmation_dialog";
 import {ExportDataDialog} from "@web/views/view_dialogs/export_data_dialog";
 import {_t} from "@web/core/l10n/translation";
 import {patch} from "@web/core/utils/patch";
-import {user} from "@web/core/user";
 
 patch(ExportDataDialog.prototype, {
     setup() {
@@ -58,7 +57,6 @@ patch(ExportDataDialog.prototype, {
             domain: root.domain,
             context: root.context,
             import_compat: this.isCompatible,
-            user_ids: [user.userId],
         };
     },
 });

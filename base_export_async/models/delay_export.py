@@ -32,6 +32,9 @@ class DelayExport(models.Model):
         params = json.loads(data.get("data"))
         if not self.env.user.email:
             raise UserError(self.env._("You must set an email address to your user."))
+        # The file goes to the user who exports: recipients sent by the client
+        # would let anyone send a download link to other users.
+        params["user_ids"] = self.env.user.ids
         self.with_delay().export(params)
 
     @api.model
@@ -74,6 +77,7 @@ class DelayExport(models.Model):
             xls = ExcelExport()
             return xls.from_data(fields_name, columns_headers, import_data)
 
+    @api.private
     @api.model
     def export(self, params):
         """Delayed export of a file sent by email
