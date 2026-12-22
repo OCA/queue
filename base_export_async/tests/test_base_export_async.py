@@ -81,7 +81,7 @@ class TestBaseExportAsync(common.TransactionCase):
         new_mail = self.env["mail.mail"].search([]) - mails
         new_attachment = self.env["ir.attachment"].search([]) - attachments
         self.assertEqual(len(new_mail), 1)
-        self.assertEqual(new_attachment.name, "res.partner.csv")
+        self.assertEqual(new_attachment.name, "Contact (res.partner).csv")
 
     def test_export_csv_content(self):
         """Check that the file holds the selected records, or the domain's"""
@@ -114,7 +114,7 @@ class TestBaseExportAsync(common.TransactionCase):
         new_mail = self.env["mail.mail"].search([]) - mails
         new_attachment = self.env["ir.attachment"].search([]) - attachments
         self.assertEqual(len(new_mail), 1)
-        self.assertEqual(new_attachment.name, "res.partner.xls")
+        self.assertEqual(new_attachment.name, "Contact (res.partner).xls")
 
     def test_export_xlsx_content(self):
         """Check that a real xlsx file is written, with typed columns"""
