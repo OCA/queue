@@ -704,12 +704,18 @@ class WeightedRoundRobinChannelJobScheduler(ChannelJobScheduler):
         # ChannelQueue and Channel both support `weight` and `pop(now)`.
         # ChannelQueue has no weight so the channel local queue is consumed fully
         # (on its turn) before comsuming children channels.
-        # Note that since weight == capacity for children channels, and
-        # Channel.pop() returns None when the channel has reached capacity,
-        # the weight property has currently no additional effect on the algorithm.
         queues = [self._channel._queue, *self._channel.children.values()]
+        try:
+            min_weight = min(q.weight for q in queues if q.weight)
+        except ValueError:
+            min_weight = None
         for q in itertools.cycle(queues):
             w = q.weight
+            if w and min_weight:
+                # Normalize weight so the proportions of jobs we yield
+                # respect weights, without filling the parent channel with
+                # overly long sequences of jobs from the same channel.
+                w = w / min_weight
             while w is None or w > 0:
                 # Yield up to 'weight' jobs from queue,
                 # or all jobs in the queue if it has no weight.
@@ -1011,6 +1017,28 @@ class ChannelManager:
     >>> pp(list(cm.get_jobs_to_run(now=100)))
     [<ChannelJob S2>]
     >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'done')
+
+    Test weight normalization. `slow` and `fast` are configured
+    with capacities 20 and 80, we get 1 slow for 4 fast.
+
+    >>> cm = ChannelManager(job_scheduling_algo='weighted-round-robin')
+    >>> cm.simple_configure('root:5,slow:20,fast:80')
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S3', 3, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S4', 4, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S5', 5, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F1', 6, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F2', 7, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F3', 8, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F4', 9, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F5', 10, 0, 10, None, 'pending')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S1>,
+     <ChannelJob F1>,
+     <ChannelJob F2>,
+     <ChannelJob F3>,
+     <ChannelJob F4>]
     """
 
     def __init__(self, job_scheduling_algo: str | None = None):
