@@ -503,7 +503,7 @@ class Channel:
         return self.children.get(subchannel_name)
 
     def __str__(self):
-        capacity = "∞" if self.capacity is None else str(self.capacity)
+        capacity = "∞" if not self.capacity else str(self.capacity)
         return "%s(C:%s,Q:%d,R:%d,F:%d%s)" % (
             self.fullname,
             capacity,
