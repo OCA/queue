@@ -65,6 +65,14 @@ The execution of channels by the job runner is defined by:
 - `throttle`: minimum delay, in seconds, between the start of two jobs
 - `paused`: stop running jobs in this channel and its subchannels
 
+The channel job scheduling algorithm additionally influences how jobs to run
+are selected. With the `original` algorithm jobs from children channels are
+added to the queue of the parent channel (up to the children channel capacity)
+where they compete according their creation time stamp and priority. With the
+`weighted-round-robin` algorithm, jobs to run in a channel are selected from
+the channel local queue and children channel in a round robin manner, giving a
+fair chance to run to all channels even when a channel contains many jobs and
+the parent channel, root channel or maximum capacity is limited.
 
 **Job Runner Configuration Parameters**
 
@@ -76,6 +84,7 @@ The execution of channels by the job runner is defined by:
       if `ODOO_QUEUE_JOB_CHANNELS` is set) for per-database channels
     - `ODOO_QUEUE_JOB_DB_MAX_CAPACITY=2`, max number of concurrent jobs per DB
       (not used if `ODOO_QUEUE_JOB_CHANNELS` is set)
+    - `ODOO_QUEUE_JOB_CHANNEL_JOB_SCHEDULING_ALGO`, `original` or `weighted-round-robin`, default `original`
     - `ODOO_QUEUE_JOB_PORT=8069`, default `--http-port`
     - `ODOO_QUEUE_JOB_SCHEME=https`, default `http`
     - `ODOO_QUEUE_JOB_HOST=load-balancer`, default `--http-interface`
@@ -95,6 +104,7 @@ server_wide_modules = web,queue_job
 [queue_job]
 channels = root:2
 max_capacity = 8
+channel_job_scheduling_algo = weighted-round-robin
 db_max_capacity = 3
 scheme = https
 host = load-balancer

@@ -1,7 +1,10 @@
 # Copyright (c) 2015-2016 ACSONE SA/NV (<http://acsone.eu>)
 # Copyright 2015-2016 Camptocamp SA
 # License LGPL-3.0 or later (http://www.gnu.org/licenses/lgpl.html)
+import itertools
 import logging
+import weakref
+from abc import ABC, abstractmethod
 from collections import namedtuple
 from dataclasses import asdict, dataclass
 from functools import total_ordering
@@ -347,6 +350,10 @@ class ChannelQueue:
         self._eta_queue.remove(job)
         self._queue.remove(job)
 
+    @property
+    def weight(self) -> int | None:
+        return None
+
     def pop(self, now):
         while self._eta_queue and self._eta_queue[0].eta <= now:
             eta_job = self._eta_queue.pop()
@@ -426,6 +433,8 @@ class Channel:
         self,
         name,
         parent,
+        *,
+        job_scheduling_algo: str | None,
         capacity=None,
         sequential=False,
         throttle=0,
@@ -439,6 +448,7 @@ class Channel:
             self.parent.children[name] = self
         self.children = {}
         self._queue = ChannelQueue()
+        self._job_scheduler = ChannelJobScheduler.create(job_scheduling_algo, self)
         self._running = set()
         self._failed = set()
         self._pause_until = 0  # utc seconds since the epoch
@@ -493,7 +503,7 @@ class Channel:
         return self.children.get(subchannel_name)
 
     def __str__(self):
-        capacity = "∞" if self.capacity is None else str(self.capacity)
+        capacity = "∞" if not self.capacity else str(self.capacity)
         return "%s(C:%s,Q:%d,R:%d,F:%d%s)" % (
             self.fullname,
             capacity,
@@ -567,12 +577,21 @@ class Channel:
             return True
         return len(self._running) < self.capacity
 
-    def get_jobs_to_run(self, now):
-        """Get jobs that are ready to run in channel.
+    @property
+    def weight(self) -> int | None:
+        return self.capacity if self.capacity else None
 
-        This works by enqueuing jobs that are ready to run in children
-        channels, then yielding jobs from the channel queue until
-        ``capacity`` jobs are marked running in the channel.
+    def pop(self, now) -> ChannelJob | None:
+        """Get one job that is ready to run in channel."""
+        return next(self.get_jobs_to_run(now), None)
+
+    def get_jobs_to_run(self, now):
+        """Yield jobs that are ready to run in channel.
+
+        Job priority between the local queue and children channels depend on
+        the configured ChannelJobScheduler. Yielded jobs are marked as running
+        in this channel. Iteration stops when there are no available jobs or
+        the channel capacity of running jobs is reached.
 
         If the ``throttle`` option is set on the channel, then it yields
         no job until at least throttle seconds have elapsed since the previous
@@ -583,10 +602,7 @@ class Channel:
         :return: iterator of
                  :class:`odoo.addons.queue_job.jobrunner.ChannelJob`
         """
-        # enqueue jobs of children channels
-        for child in self.children.values():
-            for job in child.get_jobs_to_run(now):
-                self._queue.add(job)
+        self._job_scheduler.prepare(now)
         # is this channel paused?
         if self.throttle and self._pause_until:
             if now < self._pause_until:
@@ -605,7 +621,7 @@ class Channel:
                 _logger.debug("channel %s unpaused at %s", self, now)
         # yield jobs that are ready to run, while we have capacity
         while self.has_capacity():
-            job = self._queue.pop(now)
+            job = self._job_scheduler.pop(now)
             if not job:
                 return
             self._running.add(job)
@@ -635,6 +651,94 @@ class Channel:
         for child in self.children.values():
             wakeup_time = child.get_wakeup_time(wakeup_time)
         return wakeup_time
+
+
+class ChannelJobScheduler(ABC):
+    @abstractmethod
+    def prepare(self, now) -> None:
+        """Prepare to obtain jobs that are ready to run.
+
+        This is allows for minor optimisations.
+        """
+
+    @abstractmethod
+    def pop(self, now) -> ChannelJob | None:
+        """Return a job that is ready to run, or None if there is nothing to run."""
+        ...
+
+    @classmethod
+    def create(cls, algo: str | None, channel: Channel) -> "ChannelJobScheduler":  # pylint: disable=method-required-super
+        if algo is None or algo == "original":
+            return OriginalChannelJobScheduler(channel)
+        elif algo == "weighted-round-robin":
+            return WeightedRoundRobinChannelJobScheduler(channel)
+        else:
+            raise RuntimeError(
+                f"Unsupported channel job scheduling algorithm: {algo!r}"
+            )
+
+
+class OriginalChannelJobScheduler(ChannelJobScheduler):
+    def __init__(self, channel: Channel):
+        self._channel = weakref.proxy(channel)
+
+    def prepare(self, now) -> None:
+        # enqueue jobs of children channels
+        for child in self._channel.children.values():
+            for job in child.get_jobs_to_run(now):
+                self._channel._queue.add(job)
+
+    def pop(self, now) -> ChannelJob | None:
+        return self._channel._queue.pop(now)
+
+
+class WeightedRoundRobinChannelJobScheduler(ChannelJobScheduler):
+    def __init__(self, channel: Channel):
+        self._channel = weakref.proxy(channel)
+        self._now = None
+        self._iterator = iter(self)  # TODO check for gc leak
+
+    def __iter__(self):
+        empty = 0
+        # Cycle through the channel local queue and children channels "forever".
+        # ChannelQueue and Channel both support `weight` and `pop(now)`.
+        # ChannelQueue has no weight so the channel local queue is consumed fully
+        # (on its turn) before comsuming children channels.
+        queues = [self._channel._queue, *self._channel.children.values()]
+        try:
+            min_weight = min(q.weight for q in queues if q.weight)
+        except ValueError:
+            min_weight = None
+        for q in itertools.cycle(queues):
+            w = q.weight
+            if w and min_weight:
+                # Normalize weight so the proportions of jobs we yield
+                # respect weights, without filling the parent channel with
+                # overly long sequences of jobs from the same channel.
+                w = w / min_weight
+            while w is None or w > 0:
+                # Yield up to 'weight' jobs from queue,
+                # or all jobs in the queue if it has no weight.
+                job = q.pop(self._now)
+                if not job:
+                    # Queue is empty, go to next one.
+                    empty += 1
+                    break
+                if w is not None:
+                    w -= 1
+                empty = 0
+                yield job
+            if empty >= len(queues):
+                # All queues were found empty, yield None to signal that condition.
+                empty = 0
+                yield None
+
+    def prepare(self, now) -> None:
+        return None
+
+    def pop(self, now) -> ChannelJob | None:
+        self._now = now
+        return next(self._iterator)
 
 
 def split_strip(s, sep, maxsplit=-1):
@@ -866,11 +970,86 @@ class ChannelManager:
     >>> cm.notify(db, 'P', 'P3', 4, 0, 10, None, 'pending')
     >>> pp(list(cm.get_jobs_to_run(now=106)))
     []
+
+    Now let's test the weighted-round-robin scheduler. With the original
+    algorithm when the parent channel capacity is smaller than the children
+    channel capacities, jobs are priorised by their creation time, so F3 has to
+    wait for S1 and S2 that have been created before it.
+
+    >>> cm = ChannelManager(job_scheduling_algo='original')
+    >>> cm.simple_configure('root:1,slow:1,fast:1')
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F3', 3, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'root', 'R4', 4, 0, 10, None, 'pending')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S1>]
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S2>]
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob F3>]
+    >>> cm.notify(db, 'fast', 'F3', 3, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob R4>]
+    >>> cm.notify(db, 'root', 'R4', 4, 0, 10, None, 'done')
+
+    With the weighted-round-robin algorithm, children channel are scheduled
+    fairly according to their capacities. Jobs in the parent channel have priority
+    over children channels.
+
+    >>> cm = ChannelManager(job_scheduling_algo='weighted-round-robin')
+    >>> cm.simple_configure('root:1,slow:1,fast:1')
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F3', 3, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'root', 'R4', 4, 0, 10, None, 'pending')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob R4>]
+    >>> cm.notify(db, 'root', 'R4', 4, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S1>]
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob F3>]
+    >>> cm.notify(db, 'fast', 'F3', 3, 0, 10, None, 'done')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S2>]
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'done')
+
+    Test weight normalization. `slow` and `fast` are configured
+    with capacities 20 and 80, we get 1 slow for 4 fast.
+
+    >>> cm = ChannelManager(job_scheduling_algo='weighted-round-robin')
+    >>> cm.simple_configure('root:5,slow:20,fast:80')
+    >>> cm.notify(db, 'slow', 'S1', 1, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S2', 2, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S3', 3, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S4', 4, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'slow', 'S5', 5, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F1', 6, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F2', 7, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F3', 8, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F4', 9, 0, 10, None, 'pending')
+    >>> cm.notify(db, 'fast', 'F5', 10, 0, 10, None, 'pending')
+    >>> pp(list(cm.get_jobs_to_run(now=100)))
+    [<ChannelJob S1>,
+     <ChannelJob F1>,
+     <ChannelJob F2>,
+     <ChannelJob F3>,
+     <ChannelJob F4>]
     """
 
-    def __init__(self):
+    def __init__(self, job_scheduling_algo: str | None = None):
+        self._job_scheduling_algo = job_scheduling_algo
         self._jobs_by_uuid = WeakValueDictionary()
-        self._root_channel = Channel(name="root", parent=None, capacity=1)
+        self._root_channel = Channel(
+            name="root",
+            parent=None,
+            job_scheduling_algo=self._job_scheduling_algo,
+            capacity=1,
+        )
         self._channels_by_name = WeakValueDictionary(root=self._root_channel)
 
     @classmethod
@@ -1138,7 +1317,12 @@ class ChannelManager:
         for subchannel_name in channel_name.split(".")[1:]:
             subchannel = parent.get_subchannel_by_name(subchannel_name)
             if not subchannel:
-                subchannel = Channel(subchannel_name, parent, capacity=None)
+                subchannel = Channel(
+                    subchannel_name,
+                    parent,
+                    job_scheduling_algo=self._job_scheduling_algo,
+                    capacity=None,
+                )
                 self._channels_by_name[subchannel.fullname] = subchannel
             parent = subchannel
         return parent
