@@ -135,8 +135,8 @@ class ChannelTree extends Component {
                 from: channel.parent_id[0],
                 to: channel.id,
                 width: this.edgeWidth(channel.effective_capacity),
-                label: String(channel.effective_capacity),
-                title: _t("Effective capacity: %s", channel.effective_capacity),
+                label: String(channel.capacity || "∞"),
+                title: _t("Capacity: %s\nEffective capacity: %s", channel.capacity || "inherited", channel.effective_capacity),
             }));
 
         const rootChannel = this.channels.find((channel) => !channel.parent_id);
