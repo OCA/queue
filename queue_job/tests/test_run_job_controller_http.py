@@ -63,8 +63,8 @@ class TestRunJobHttp(HttpCase):
     def test_runjob_without_updating_default_env_leaves_uid_none(self):
         """Repointing ``default_env`` is the specific mechanism this relies on.
 
-        Neutralises ``http.request.update_env`` for the duration of the
-        request, matching what happens if a ``runjob`` implementation only
+        Drops the ``http.request.update_env(user=SUPERUSER_ID)`` call made by
+        ``runjob``, matching what happens if a ``runjob`` implementation only
         obtains a local superuser env via ``http.request.env(user=...)``
         without invoking ``update_env``. The observable ``default_env.uid``
         then remains at the ``None`` value installed by
@@ -73,13 +73,17 @@ class TestRunJobHttp(HttpCase):
         drops it will trip this test.
         """
 
-        def no_op_update_env(self_, user=None, context=None, su=None):
-            """Alternative ``Request.update_env`` that intentionally does
-            nothing. Simulates a controller that never asks the request to
-            update its environment.
-            """
+        update_env = Request.update_env
 
-        with mock.patch.object(Request, "update_env", no_op_update_env):
+        def update_env_except_superuser(self_, user=None, context=None, su=None):
+            """Alternative ``Request.update_env`` that ignores only the switch
+            to the superuser. Every other call goes through: Odoo itself uses
+            it to set the ``host_id`` that ``website`` needs in the context.
+            """
+            if user != SUPERUSER_ID:
+                update_env(self_, user=user, context=context, su=su)
+
+        with mock.patch.object(Request, "update_env", update_env_except_superuser):
             default_env_uid = self._capture_default_env_uid_at_acquire()
 
         self.assertIsNone(default_env_uid)
