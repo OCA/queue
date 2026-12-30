@@ -47,7 +47,7 @@ class TestRunJobHttp(HttpCase):
             )
             response.raise_for_status()
 
-        return captured.get("default_env_uid")
+        return captured["default_env_uid"]
 
     def test_runjob_pins_default_env_to_superuser(self):
         """``runjob`` must set ``transaction.default_env`` to a superuser env.
@@ -63,8 +63,9 @@ class TestRunJobHttp(HttpCase):
     def test_runjob_without_updating_default_env_leaves_uid_none(self):
         """Repointing ``default_env`` is the specific mechanism this relies on.
 
-        Neutralises ``http.request.update_env`` for the duration of the
-        request, matching what happens if a ``runjob`` implementation only
+        Neutralises only the superuser environment update made by ``runjob``,
+        leaving context updates during routing intact. This matches what
+        happens if a ``runjob`` implementation only
         obtains a local superuser env via ``http.request.env(user=...)``
         without invoking ``update_env``. The observable ``default_env.uid``
         then remains at the ``None`` value installed by
@@ -73,13 +74,15 @@ class TestRunJobHttp(HttpCase):
         drops it will trip this test.
         """
 
-        def no_op_update_env(self_, user=None, context=None, su=None):
-            """Alternative ``Request.update_env`` that intentionally does
-            nothing. Simulates a controller that never asks the request to
-            update its environment.
-            """
+        original_update_env = Request.update_env
 
-        with mock.patch.object(Request, "update_env", no_op_update_env):
+        def update_env(self_, user=None, context=None, su=None):
+            # Do not interfere with context updates made by website routing.
+            if user == SUPERUSER_ID and context is None and su is None:
+                return
+            return original_update_env(self_, user=user, context=context, su=su)
+
+        with mock.patch.object(Request, "update_env", update_env):
             default_env_uid = self._capture_default_env_uid_at_acquire()
 
         self.assertIsNone(default_env_uid)
